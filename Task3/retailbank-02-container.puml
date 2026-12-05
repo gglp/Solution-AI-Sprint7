@@ -1,0 +1,42 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_TOP_DOWN()
+
+title RetailBank. № 2. Распознавание и оцифровка сканов документов (C4 Container)
+
+AddElementTag("ml", $bgColor="#DBEAFE", $borderColor="#2563EB", $fontColor="#172554", $legendText="звено, содержащее модель")
+AddRelTag("trust", $lineStyle=DashedLine(), $legendText="граница доверия")
+
+Person(client, "Клиент")
+System_Ext(vendor, "Внешние источники ПО и моделей")
+
+Boundary(bank, "Контур RetailBank") {
+    System(credit, "Система кредитных заявок", "Приём документов и очередь обработки")
+    Person(analyst, "Сотрудник андеррайтинга")
+    System(repo, "Внутренний репозиторий артефактов")
+    System(extract, "Сервис извлечения показателей № 18")
+
+    System_Boundary(digit, "Сервис оцифровки документов") {
+        ContainerQueue(queue, "Очередь обработки", "Очередь сообщений")
+        Container(worker, "Сервис обработки документов", "Приложение", "Предобработка, OCR, проверки, сборка документа", $tags="ml")
+        ContainerDb(docs, "Хранилище результатов OCR", "Хранилище", "Текст, ссылки на оригинал, результаты проверок")
+    }
+}
+
+Rel(client, credit, "сканы и фотографии", $tags="trust")
+Rel(vendor, repo, "OCR-модели и зависимости", $tags="trust")
+Rel(credit, queue, "Идентификаторы документов")
+Rel(queue, worker, "Задания на обработку")
+Rel(credit, worker, "Оригиналы документов")
+Rel(repo, worker, "Утверждённая OCR-модель")
+Rel(worker, docs, "Результат и статус")
+Rel(worker, credit, "Статус и ссылка на результат")
+Rel(analyst, credit, "Сверка и исправление")
+Rel(credit, worker, "Исправления и подтверждение")
+Rel(extract, docs, "Чтение текста и ссылок")
+
+' Обработка асинхронная, пакетами. Модель OCR (кандидаты Tesseract 5 и PaddleOCR PP-OCRv5) распознаёт текст; обычный код проверяет качество и сохраняет связь с оригиналом. Нечитаемые и сомнительные результаты направляются сотруднику через действующий процесс обработки заявки. Инициатива № 18 получает текст, статус проверки и ссылки на исходные страницы внутри банка; неподтверждённый текст не считается эталоном.
+
+SHOW_LEGEND()
+@enduml
